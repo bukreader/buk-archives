@@ -1,0 +1,48 @@
+name: Build Android app
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Pack the app with its fonts
+        run: |
+          mkdir -p www/fonts
+          cp index.html www/index.html
+          npm init -y
+          npm install @fontsource/courier-prime
+          cp node_modules/@fontsource/courier-prime/files/courier-prime-latin-400-normal.woff2 www/fonts/
+          cp node_modules/@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2 www/fonts/
+          cat > www/fonts.css <<'CSS'
+          @font-face{font-family:"Courier Prime";font-weight:400;src:url(fonts/courier-prime-latin-400-normal.woff2) format("woff2")}
+          @font-face{font-family:"Courier Prime";font-weight:700;src:url(fonts/courier-prime-latin-700-normal.woff2) format("woff2")}
+          CSS
+
+      - name: Build the Android app
+        run: |
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "buk.archives" com.anna.bukarchives --web-dir=www
+          npx cap add android
+          sed -i 's/<activity /<activity android:screenOrientation="portrait" /' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: buk-archives-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
