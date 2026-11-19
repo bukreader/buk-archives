@@ -24,19 +24,36 @@ jobs:
           cp index.html www/index.html
           npm init -y
           npm install @fontsource/courier-prime
-          cp node_modules/@fontsource/courier-prime/files/courier-prime-latin-400-normal.woff2 www/fonts/
-          cp node_modules/@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2 www/fonts/
+          cp node_modules/@fontsource/courier-prime/files/*latin-400-normal.woff2 www/fonts/regular.woff2
+          cp node_modules/@fontsource/courier-prime/files/*latin-700-normal.woff2 www/fonts/bold.woff2
           cat > www/fonts.css <<'CSS'
-          @font-face{font-family:"Courier Prime";font-weight:400;src:url(fonts/courier-prime-latin-400-normal.woff2) format("woff2")}
-          @font-face{font-family:"Courier Prime";font-weight:700;src:url(fonts/courier-prime-latin-700-normal.woff2) format("woff2")}
+          @font-face{font-family:"Courier Prime";font-weight:400;src:url(fonts/regular.woff2) format("woff2")}
+          @font-face{font-family:"Courier Prime";font-weight:700;src:url(fonts/bold.woff2) format("woff2")}
           CSS
 
       - name: Build the Android app
         run: |
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/filesystem@6 @capacitor/share@6
           npx cap init "buk.archives" com.anna.bukarchives --web-dir=www
           npx cap add android
           sed -i 's/<activity /<activity android:screenOrientation="portrait" /' android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          pip install pillow
+          python3 - <<'PY'
+          from PIL import Image,ImageDraw
+          res='android/app/src/main/res/'
+          ic=Image.open('icon.png').convert('RGBA');fg=Image.open('icon-fg.png').convert('RGBA')
+          def rnd(im):
+              m=Image.new('L',im.size,0);ImageDraw.Draw(m).ellipse((0,0,im.width-1,im.height-1),fill=255);o=im.copy();o.putalpha(m);return o
+          for k,(a,b) in {'mdpi':(48,108),'hdpi':(72,162),'xhdpi':(96,216),'xxhdpi':(144,324),'xxxhdpi':(192,432)}.items():
+              p=res+'mipmap-'+k+'/'
+              s=ic.resize((a,a),Image.LANCZOS);s.save(p+'ic_launcher.png');rnd(s).save(p+'ic_launcher_round.png')
+              fg.resize((b,b),Image.LANCZOS).save(p+'ic_launcher_foreground.png')
+          PY
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n<color name="ic_launcher_background">#A2D68B</color>\n</resources>\n' > android/app/src/main/res/values/ic_launcher_background.xml
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
+          keytool -list -keystore debug.keystore -storepass android
           npx cap sync android
           cd android
           chmod +x gradlew
