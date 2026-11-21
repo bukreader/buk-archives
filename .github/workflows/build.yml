@@ -1,8 +1,6 @@
 name: Build Android app
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -24,6 +22,7 @@ jobs:
         run: |
           mkdir -p www/fonts
           cp index.html www/index.html
+          sed -i 's#<button data-o=s><span class=ci><i class=sc></i></span></button>##' www/index.html
           npm init -y
           npm install @fontsource/courier-prime
           cp node_modules/@fontsource/courier-prime/files/*latin-400-normal.woff2 www/fonts/regular.woff2
