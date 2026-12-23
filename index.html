@@ -133,7 +133,7 @@ let lp,D,pg='books',asc=1,lk=1,sel=new Set(),opn=0,scr,hv=0,bv=0,yv='',cf=0,buf=
 const cmp=(x,y)=>asc*x.localeCompare(y,undefined,{sensitivity:'base'});
 const idb=()=>new Promise((r,j)=>{const q=indexedDB.open('buk',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=j});
 async function load(){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get('db');q.onsuccess=()=>r(q.result);q.onerror=()=>r()})}catch(e){}}
-let tm;function save(){clearTimeout(tm);tm=setTimeout(async()=>{try{const d=await idb();d.transaction('kv','readwrite').objectStore('kv').put(D,'db')}catch(e){}},300)}
+let tm;function save(){const now=SNAP();if(PREV&&now!=PREV){U.push(PREV);if(U.length>20)U.shift()}PREV=now;UB();clearTimeout(tm);tm=setTimeout(async()=>{try{const d=await idb();d.transaction('kv','readwrite').objectStore('kv').put(D,'db')}catch(e){}},300)}
 function flash(m){const t=$('#ts');t.textContent=m;t.hidden=0;clearTimeout(ft);ft=setTimeout(()=>t.hidden=1,2600)}
 function sample(){const A=(a,ts,t,sn)=>ts.forEach((x,i)=>D.books.push({id:D.n++,a,t:x,ty:t,sn:sn||'',no:sn?i+1:'',bm:0,ts:D.tc++}));
 A('A. L. Jackson',['From Here to Eternity'],'s');A('Abby Jimenez',['The Situationship','Worst Wingman Ever','The Fall Risk'],'n');A('Abby Jimenez',['Part Of Your World','Yours Truly','Just for the Summer'],'i','Part Of Your World');A('Adrienne Young',['The Unmaking of June Farrow'],'s');A('Ali Hazelwood',['Bound','Cruel Winter With You','First'],'n');A('Ali Hazelwood',['Check & Mate','Deep End','Love Hypothesis'],'s');D.fav={'Abby Jimenez':1,'Ali Hazelwood':1}}
@@ -168,7 +168,7 @@ const PS='<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" stroke="currentCol
 const TR=()=>`<div class=tr2w><div class=tr2><input class=ti><span class=bk2>${BMK}</span><button class=pl>${PS}</button></div><a class=dz data-dz>${DZ} add blurb from the internet</a><a class=dz data-wb>✎ type or paste a blurb</a></div>`;
 const GR=()=>`<div class=grp><label>• buk title</label><div class=tt>${TR()}</div><label>• buk type</label><div class=ty><button data-y=n>novella</button><button data-y=s>standalone</button><button data-y=i>interdependent standalones</button><button data-y=c>connected series</button></div><div class=sr2 hidden><label>• series name</label><input class=sn><label># starts at</label><input class=nn inputmode=numeric placeholder=1></div></div>`;
 function qa(a){md(`<p>${a?'add a book to '+H(a):'add an author'}</p><input id=ad class=qi value="${H(a)}" ${a?'readonly':''} placeholder=author><select id=qy class=qi><option value=s>standalone</option><option value=n>novella</option><option value=i>interdependent standalones</option><option value=c>connected series</option></select><input class="sn qi" placeholder="series name (series only)"><input class="nn qi" inputmode=numeric placeholder="# in series"><input class="ti qi" placeholder="book title"><button id=qs>save</button><button id=b3>cancel</button>`)}
-function qsave(){let a=$('#md #ad').value.trim().replace(/\s+/g,' '),t=$('#md .ti').value.trim(),y=$('#qy').value,sn=$('#md .sn').value.trim(),se=y=='i'||y=='c';const x=D.books.find(b=>norm(b.a)==norm(a));if(x)a=x.a;
+function qsave(){let a=$('#md #ad').value.trim().replace(/\s+/g,' '),t=$('#md .ti').value.trim(),y=$('#qy').value,sn=$('#md .sn').value.trim(),se=y=='i'||y=='c';const x=D.books.find(b=>norm(b.a)==norm(a));if(x)a=x.a;if(t&&D.books.some(b=>norm(b.a)==norm(a)&&norm(b.t)==norm(t))&&!confirm(t+' is already in your catalog. Add anyway?'))return;
 if(!a||!t)return flash('add the author and the title');if(se&&!sn)return flash('add the series name');
 let no='';if(se)no=parseInt($('#md .nn').value)||(Math.max(0,...D.books.filter(b=>b.a==a&&b.sn==sn).map(b=>+b.no||0))+1);
 D.books.push({id:D.n++,a,t,ty:y,sn:se?sn:'',no,bm:0,ts:D.tc++});D.s.pend++;save();$('#md').hidden=1;go('books',a);const e=$(`#pg [data-a="${a}"]`);e&&e.classList.add('hl');flash('added ✓')}
@@ -208,14 +208,14 @@ let lt;$('#pg').addEventListener('pointerdown',e=>{const c=e.target.closest('[da
 $('#pg').addEventListener('pointerup',()=>{clearTimeout(lt);setTimeout(()=>lp=0,300)});$('#pg').addEventListener('pointercancel',()=>clearTimeout(lt));$('#pg').addEventListener('scroll',()=>clearTimeout(lt));$('#pg').addEventListener('scroll',azMark);
 let sx=0,sy=0;$('#pg').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});$('#pg').addEventListener('touchend',e=>{if(pg!='book'||e.target.closest('textarea,input,select'))return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>80&&Math.abs(dx)>Math.abs(dy)*1.6)nav(dx<0?1:-1)},{passive:true});
 $('#pg').oninput=e=>{if(e.target.id=='ad'){hv=Object.keys(D.fav).some(k=>norm(k)==norm(e.target.value));$('#ht2').classList.toggle('on',hv);const q=norm(e.target.value),m=q?[...new Set(D.books.map(b=>b.a))].filter(a=>norm(a).includes(q)&&norm(a)!=q).slice(0,6):[];$('#sg').innerHTML=m.map(a=>`<div data-pick="${H(a)}">${H(a)}</div>`).join('');$('#sg').hidden=!m.length}}}
-let HIST=[];function go(p,s){if(pg&&(pg!=p||scr!=s)&&!(pg=='book'&&p=='book'))HIST.push({pg,scr,y:$('#pg').scrollTop,lk});pg=p;scr=s;lk=1;cf=0;sel.clear();$('#pg').scrollTop=0;render()}
+let HIST=[];function go(p,s){if(pg=='book'&&(p!='book'||scr!=s))lk=true;if(pg&&(pg!=p||scr!=s)&&!(pg=='book'&&p=='book'))HIST.push({pg,scr,y:$('#pg').scrollTop,lk});pg=p;scr=s;lk=1;cf=0;sel.clear();$('#pg').scrollTop=0;render()}
 const TH='<div class=th><span>author name</span><span>#</span><span><i class=sc></i> book title</span><span>book type</span></div>';
 const tr=(b,nm,n)=>`<tr><td class="an${nm?'':' e'}${nm&&D.fav[b.a]?' f':''}${nm&&sel.has('a:'+b.a)?' s':''}" ${nm?`data-k="a:${H(b.a)}" data-e=a`:''}>${nm?(D.fav[b.a]?HS:'')+H(b.a):''}</td><td>${n}</td><td data-k="t:${b.id}" data-e=t data-t=${b.id} class="${b.ty=='n'?'nv':''}${sel.has('t:'+b.id)?' s':''}"><i class="sc${b.bl?'':' no'}"></i> ${b.ty=='c'?`<i>${H(b.t)}</i> ${H(b.no)}`:H(b.t)}${b.bm?' 🔖':''}</td><td class="${b.ty=='n'?'nv':''}">${lk?H(ty(b)):`<select data-fld=y data-id=${b.id} style="width:100%;font:inherit;background:var(--soft);color:inherit;border:0">${Object.entries(TL).map(([k,l])=>`<option value=${k}${b.ty==k?' selected':''}>${l}</option>`).join('')}</select>${b.ty=='i'||b.ty=='c'?`<input data-fld=sn data-id=${b.id} value="${H(b.sn)}" placeholder="series name" class=tin><input data-fld=no data-id=${b.id} value="${H(b.no)}" placeholder="#" class=tin>`:''}`}</td></tr>`;
 function tbl(bs,c){const m={};bs.forEach(b=>(m[b.a]=m[b.a]||[]).push(b));let h='',L='';Object.keys(m).sort(cmp).forEach(a=>{const l=ltr(a);if(l!=L){L=l;h+=`<h2 data-l="${l}">${l}</h2>`}h+=`<table class=t data-a="${H(a)}">`+ord(m[a]).map((b,i)=>tr(b,!i,i+1)).join('')+(lk||!['books','author','fav'].includes(pg)?'':`<tr><td colspan=4 class=addrow data-add="${H(a)}">＋ add a book</td></tr>`)+'</table>'});return`<div class="card ${c}">${TH}${h||'<p>nothing here yet</p>'}</div>`}
 const V={bly:()=>tbl(D.books.filter(b=>b.bl),''),bln:()=>tbl(D.books.filter(b=>!b.bl),''),author:()=>{const a=scr,bs=D.books.filter(x=>x.a==a),f=D.fav[a];return`<h1 class=gt>${f?HS:''}${H(a)}</h1><p class=gt style="font-size:12px;margin-top:-6px">${bs.length} books</p>`+tbl(bs,f?'pk':'')},
 type:()=>tbl(D.books.filter(b=>b.ty==scr),'t'+scr),
-book:()=>{const b0=D.books.find(x=>x.id==scr);if(!b0)return'';const a=b0.a,bs=ord(D.books.filter(x=>x.a==a)),u=!lk;
-return`<div class=bh><i class="mk i-books" style="width:56px;height:44px"></i><span>book details</span></div><div class=azh>${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l=>`<span data-al="${l}"${l==ltr(a)?' class=on':''}>${l}</span>`).join('')}</div><div class=dn><div class=dnm>${u?`<input id=bda data-e=a class=bdi value="${H(a)}" data-id=${b0.id}>`:H(a)}</div><button data-lk class=lkb>${lk?BI.l:BI.u}</button></div>`+bs.map(b=>`<div class=bdc data-bc=${b.id}><div class="card g bd">${u?`<input class="ti bdi" data-fld=t data-id=${b.id} value="${H(b.t)}">`:`<div class=bt>${H(b.t)}</div>`}${b.sn&&!u?`<div>${H(b.sn)} # ${H(b.no)}</div>`:''}</div>${u?typeSel(b):`<div class="bar2 t-${b.ty}">${TL[b.ty]}</div>`}<div class="card g bd"><div class=bl2><b>blurb</b><button data-gb=${b.id}>get blurb from the internet</button></div><textarea class=bl3 data-id=${b.id} placeholder="type or paste the blurb here">${H(b.bl||'')}</textarea></div></div>`).join('')},
+book:()=>PLUS(),_book:()=>{const b0=D.books.find(x=>x.id==scr);if(!b0)return'';const a=b0.a,bs=ord(D.books.filter(x=>x.a==a)),u=!lk;
+return`<div class=bh><i class="mk i-books" style="width:56px;height:44px"></i><span>book details</span></div><div class=azh>${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l=>`<span data-al="${l}"${l==ltr(a)?' class=on':''}>${l}</span>`).join('')}</div><div class=dn><div class=dnm>${u?`<input id=bda data-e=a class=bdi value="${H(a)}" data-id=${b0.id}>`:H(a)}</div><button data-lk class=lkb>${lk?'✎':BI.u}</button></div>`+(u?'<div class=sc2><button data-ok class=sbt>save</button><button data-no class=sbt>cancel</button></div>':'')+bs.map(b=>`<div class=bdc data-bc=${b.id}><div class="card g bd">${u?`<input class="ti bdi" data-fld=t data-id=${b.id} value="${H(b.t)}">`:`<div class=bt>${H(b.t)}</div>`}${b.sn&&!u?`<div>${H(b.sn)} # ${H(b.no)}</div>`:''}</div>${u?typeSel(b):`<div class="bar2 t-${b.ty}">${TL[b.ty]}</div>`}<div class="card g bd"><div class=bl2><b>blurb</b><button data-gb=${b.id}>get blurb from the internet</button></div><textarea class=bl3 data-id=${b.id} placeholder="type or paste the blurb here">${H(b.bl||'')}</textarea></div></div>`).join('')},
 books:()=>(lk?'':'<button class=btn2 data-add="">＋ add an author</button>')+tbl(D.books,''),fav:()=>tbl(D.books.filter(b=>D.fav[b.a]),'pk'),comfort:()=>tbl(D.books.filter(b=>b.bm),'yl'),mini:()=>tbl(D.books.filter(b=>b.ty=='n'),'bl'),
 favcards:()=>'<div class=cg>'+Object.keys(D.fav).sort(cmp).map(a=>`<div class=fc data-fc="${H(a)}">${H(a)}<span>${HS}</span></div>`).join('')+'</div>',
 shelved:()=>`<div class="card lil">${TH}<table class=t>${[...D.books].sort((x,y)=>y.ts-x.ts).slice(0,50).map((b,i)=>tr(b,1,i+1)).join('')}</table></div>`,
@@ -230,7 +230,7 @@ $$('#nv button').forEach(b=>b.classList.toggle('on',b.dataset.p==pg));
 $('#pg').innerHTML=(V[pg]||V.books)();
 $('#az').innerHTML=[...(asc>0?'ABCDEFGHIJKLMNOPQRSTUVWXYZ':'ZYXWVUTSRQPONMLKJIHGFEDCBA')].map(l=>`<span>${l}</span>`).join('');bar();
 if(scr){const e=$(`#pg [data-a="${scr}"]`)||$(`#pg [data-g="${scr}"]`)||$(`#pg [data-bc="${scr}"]`);e&&e.scrollIntoView({block:'start'})}azMark()}
-function bar(){$('#ob').innerHTML=`<label><input type=checkbox id=sa${sel.size&&sel.size==$$('#pg [data-k]').length?' checked':''}><em>select all</em></label><span>${sel.size} selected</span><button data-o=x>${BI.x}</button><button data-o=h>${BI.h}</button><button data-o=b>${BI.b}</button><button data-o=s><span class=ci><i class=sc></i></span></button><button data-o=l>${lk?BI.l:BI.u}</button><button data-o=d${cf?' class=cf':''}>${BI.d}</button>`}
+function bar(){$('#ob').innerHTML=`<label><input type=checkbox id=sa${sel.size&&sel.size==$$('#pg [data-k]').length?' checked':''}><em>select all</em></label><span>${sel.size} selected</span><button data-o=x>${BI.x}</button><button data-o=h>${BI.h}</button><button data-o=b>${BI.b}</button><button data-o=s><span class=ci><i class=sc></i></span></button><button data-o=t>✎</button><button data-o=l>${lk?BI.l:BI.u}</button><button data-o=d${cf?' class=cf':''}>${BI.d}</button>`}
 function find(v){v=norm(v);if(!v)return;const b=D.books.find(x=>norm(x.t).includes(v)||norm(x.a).includes(v)||norm(ty(x)).includes(v));if(!b)return flash('nothing found');const byT=norm(b.t).includes(v)||norm(ty(b)).includes(v);go('books',b.a);const e=byT?$(`#pg [data-t="${b.id}"]`):$(`#pg [data-a="${b.a}"]`);if(e){e.classList.add('hl');e.scrollIntoView({block:'center'})}}
 function pclick(e){const t=e.target,c=t.closest('[data-k]'),g=t.closest('[data-g]'),f=t.closest('[data-fc]');
 if(lp){lp=0;return}
@@ -264,7 +264,7 @@ for(const g of $$('#gs .grp')){const ts=[...g.querySelectorAll('.tr2')].map(r=>(
 const y=g.dataset.y,se=y=='i'||y=='c',sn=g.querySelector('.sn').value.trim(),n0=parseInt(g.querySelector('.nn').value)||1;
 if(!y)return flash('pick a type for each group');if(se&&!sn)return flash('add the series name');
 ts.forEach((r,i)=>out.push({a,t:r.t,ty:y,sn:se?sn:'',no:se?n0+i:'',bm:r.bm?1:0,bl:r.bl}))}
-if(!out.length)return flash('add at least one title');
+if(!out.length)return flash('add at least one title');const dup=out.filter(o=>D.books.some(b=>norm(b.a)==norm(o.a)&&norm(b.t)==norm(o.t)));if(dup.length&&!confirm('Already in your catalog: '+dup.map(d=>d.t).join(', ')+'. Add anyway?'))return;
 out.forEach(b=>{b.id=D.n++;b.ts=D.tc++;D.books.push(b)});if(hv)D.fav[a]=1;D.s.pend+=out.length;save();render();flash(out.length+' added ✓')}
 function oclick(e){const t=e.target,o=t.dataset.o;
 if(t.id=='sa'){$$('#pg [data-k]').forEach(c=>{t.checked?sel.add(c.dataset.k):sel.delete(c.dataset.k);c.classList.toggle('s',t.checked)});return bar()}
@@ -274,7 +274,7 @@ if(o=='x'){sel.clear();$$('#pg .s').forEach(c=>c.classList.remove('s'));bar()}
 if(o=='l'){lk=!lk;render();flash(lk?'locked':'unlocked: double-tap text to edit')}
 if(o=='h'){if(!A.length)return flash('pick author names for ♥');const all=A.every(a=>D.fav[a]);A.forEach(a=>all?delete D.fav[a]:D.fav[a]=1);sel.clear();save();render()}
 if(o=='b'){if(!I.length)return flash('pick book titles for 🔖');const bs=D.books.filter(b=>I.includes(b.id)),all=bs.every(b=>b.bm);bs.forEach(b=>b.bm=all?0:1);sel.clear();save();render()}
-if(o=='d'){if(lk)return flash('unlock first (🔒)');if(!sel.size)return;if(!cf){cf=1;bar();flash('tap 🗑 again to delete '+sel.size+' selected');return void setTimeout(()=>{cf=0;bar()},4000)}
+if(o=='t'){if(lk)return flash('unlock first (🔒)');return bulk()}if(o=='d'){if(lk)return flash('unlock first (🔒)');if(!sel.size)return;if(!cf){cf=1;bar();flash('tap 🗑 again to delete '+sel.size+' selected');return void setTimeout(()=>{cf=0;bar()},4000)}
 D.books=D.books.filter(b=>!I.includes(b.id)&&!A.includes(b.a));A.forEach(a=>delete D.fav[a]);D.s.pend+=sel.size;cf=0;sel.clear();save();render()}}
 const md=h=>{$('#md').hidden=0;$('#md').innerHTML='<div>'+h+'</div>'};
 function bm(){md(`<p>${D.books.length?'what would you like to do?':'let’s bring your library back'}</p>${D.books.length?'<button id=b1>back up now</button>':''}<button id=b2>restore</button><button id=b3>cancel</button>`);if(!D.books.length)$('#b2').click()}
@@ -346,5 +346,29 @@ if(b){b.bl=v;D.s.pend++;save();render()}else{w.dataset.bl=v;link.textContent=v?'
 const pg=document.getElementById('pg');
 pg.addEventListener('scroll',()=>{const b=document.getElementById('bkb');if(!b)return;b.classList.add('off');clearTimeout(t);t=setTimeout(()=>{place();b.classList.remove('off')},600)},{passive:true});
 new MutationObserver(place).observe(pg,{childList:true});addEventListener('resize',place)})();
+</script>
+<style>.sc2{display:flex;gap:8px;margin:6px 0}#ub{}#unb{position:fixed;left:12px;width:34px;height:34px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:18px;box-shadow:0 2px 6px #0005;z-index:4}#unb.off{opacity:0;pointer-events:none}</style>
+<datalist id=dla></datalist><datalist id=dls></datalist>
+<script>
+var U=U||[],PREV=PREV||null,BEFORE=null;
+function SNAP(){return JSON.stringify({b:D.books,f:D.fav})}
+function LOAD(j){const o=JSON.parse(j);D.books=o.b;D.fav=o.f}
+function UB(){let b=$('#unb');if(!b){b=document.createElement('button');b.id='unb';b.textContent='↶';b.setAttribute('aria-label','undo');document.getElementById('pg').before(b);
+b.onclick=()=>{if(!U.length)return;PREV=U.pop();LOAD(PREV);save();sel.clear();render();flash('undone')}}
+const n=$('#nv').getBoundingClientRect();b.style.bottom=(n.height?innerHeight-n.top+10:16)+'px';b.hidden=!U.length}
+function PLUS(){const h=V._book?V._book():'';const b=D.books.find(x=>x.id==scr);return h&&h+`<div style="text-align:center;padding:10px"><button class=sbt data-add="${H(b.a)}" style="width:44px;margin:auto;font-size:22px" aria-label="add book">＋</button></div>`}
+function bulk(){const bs=D.books.filter(b=>sel.has('t:'+b.id)||sel.has('a:'+b.a));if(!bs.length)return flash('select books first');
+md(`<p>change ${bs.length} book(s)</p><select id=bty>${Object.entries(TL).map(([k,l])=>`<option value=${k}>${l}</option>`).join('')}</select><input id=bsn list=dls placeholder="series name (series types)"><button id=bgo>apply</button><button id=b3>cancel</button>`);
+$('#bgo').onclick=e=>{e.stopPropagation();const y=$('#bty').value,n=$('#bsn').value.trim();bs.forEach(b=>{b.ty=y;if(y=='i'||y=='c'){if(n)b.sn=n}else{b.sn='';b.no=''}});D.s.pend++;$('#md').hidden=true;sel.clear();save();render()}}
+document.addEventListener('pointerdown',()=>{if(D&&D.books&&!PREV)PREV=SNAP()},true);
+document.addEventListener('focusin',e=>{const t=e.target,a=t.id=='ad'?0:t.id=='bda'||t.dataset.e=='a'?'dla':t.classList.contains('sn')||t.dataset.fld=='sn'||t.id=='bsn'?'dls':0;if(!a)return;t.setAttribute('list',a);
+document.getElementById(a).innerHTML=[...new Set(D.books.map(b=>a=='dla'?b.a:b.sn).filter(Boolean))].map(v=>`<option value="${H(v)}">`).join('')});
+document.addEventListener('change',e=>{const t=e.target,isA=t.id=='bda',isS=t.dataset.fld=='sn';if(!isA&&!isS)return;const b=D.books.find(x=>x.id==t.dataset.id),v=t.value.trim();if(!b)return;e.stopPropagation();
+const key=isA?'a':'sn',old=b[key];if(!v&&isA){t.value=old;return}
+const same=D.books.filter(x=>x[key]==old&&(isA||x.a==b.a));const all=old&&same.length>1&&confirm('OK: change all '+same.length+' books with this name. Cancel: this book only.');
+(all?same:[b]).forEach(x=>x[key]=v);if(isA&&D.fav[old]){D.fav[v]=D.fav[old];if(!D.books.some(x=>x.a==old))delete D.fav[old]}D.s.pend++;save();render()},true);
+document.addEventListener('click',e=>{const t=e.target;if(pg!='book')return;if(t.closest('[data-lk]')&&lk)BEFORE=SNAP();
+if(t.closest('[data-ok]')){lk=true;render();flash('saved ✓')}
+if(t.closest('[data-no]')){if(BEFORE){LOAD(BEFORE);save()}lk=true;const b=D.books.find(x=>x.id==scr);if(!b)return goBack();render()}},true);
 </script>
 </body></html>
