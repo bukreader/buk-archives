@@ -168,8 +168,8 @@ const HR=sv('<path d="M12 21.4l-1.5-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c
 const PS='<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>',DZ='<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 17l-5.6 3 1.3-6.2L3 9.5l6.3-.7z"/></svg>';
 const TR=()=>`<div class=tr2w><div class=tr2><input class=ti><span class=bk2>${BMK}</span><button class=pl>${PS}</button></div><a class=dz data-dz>${DZ} add blurb from the internet</a><a class=dz data-wb>✎ type or paste a blurb</a></div>`;
 const GR=()=>`<div class=grp><label>• buk title</label><div class=tt>${TR()}</div><label>• buk type</label><div class=ty><button data-y=n>novella</button><button data-y=s>standalone</button><button data-y=i>interdependent standalones</button><button data-y=c>connected series</button></div><div class=sr2 hidden><label>• series name</label><input class=sn><label># starts at</label><input class=nn inputmode=decimal placeholder=1></div></div>`;
-function qa(a){md(`<p>${a?'add a book to '+H(a):'add an author'}</p><input id=ad class=qi value="${H(a)}" ${a?'readonly':''} placeholder=author><select id=qy class=qi><option value=s>standalone</option><option value=n>novella</option><option value=i>interdependent standalones</option><option value=c>connected series</option></select><input class="sn qi" placeholder="series name (series only)"><input class="nn qi" inputmode=decimal placeholder="# in series"><input class="ti qi" placeholder="book title"><button id=qs>save</button><button id=b3>cancel</button>`)}
-function qsave(){let a=$('#md #ad').value.trim().replace(/\s+/g,' '),t=$('#md .ti').value.trim(),y=$('#qy').value,sn=$('#md .sn').value.trim(),se=y=='i'||y=='c';const x=D.books.find(b=>norm(b.a)==norm(a));if(x)a=x.a;if(t&&D.books.some(b=>norm(b.a)==norm(a)&&norm(b.t)==norm(t))&&!confirm(t+' is already in your catalog. Add anyway?'))return;
+function qa(a){md(`<p>${a?'add a book to '+H(a):'add an author'}</p><input id=ad class=qi value="${H(a)}" placeholder=author><select id=qy class=qi><option value=s>standalone</option><option value=n>novella</option><option value=i>interdependent standalones</option><option value=c>connected series</option></select><input class="sn qi" placeholder="series name (series only)"><input class="nn qi" inputmode=decimal placeholder="# in series"><input class="ti qi" placeholder="book title"><button id=qs>save</button><button id=b3>cancel</button>`)}
+function qsave(){let a=$('#md #ad').value.trim().replace(/\s+/g,' '),t=$('#md .ti').value.trim(),y=$('#qy').value,sn=$('#md .sn').value.trim(),se=y=='i'||y=='c';const x=D.books.find(b=>norm(b.a)==norm(a));if(x)a=x.a;if(!se&&(sn||$('#md .nn').value.trim()))return askType(v=>{$('#qy').value=v;qsave()});if(!okDup([{a,t,sn:se?sn:'',no:se?$('#md .nn').value.trim():''}]))return;
 if(!a||!t)return flash('add the author and the title');if(se&&!sn)return flash('add the series name');
 let no='';if(se)no=parseFloat($('#md .nn').value)||(Math.max(0,...D.books.filter(b=>b.a==a&&b.sn==sn).map(b=>Math.floor(+b.no||0)))+1);
 D.books.push({id:D.n++,a,t,ty:y,sn:se?sn:'',no,bm:0,ts:D.tc++});D.s.pend++;save();$('#md').hidden=1;go('books',a);const e=$(`#pg [data-a="${a}"]`);e&&e.classList.add('hl');flash('added ✓')}
@@ -198,7 +198,7 @@ $('#bdb').onclick=openBd;$('#fl').innerHTML=I.fl;$('#op').innerHTML=I.dots;$('#f
 $('#op').onclick=()=>{opn=!opn;sel.clear();render()};
 $('#q').onkeydown=e=>e.key=='Enter'&&find(e.target.value);
 $('#bn').onclick=()=>go('me');
-$('#az').onclick=e=>{const l=e.target.textContent;if(l.length!=1)return;const hs=$$('#pg [data-l]');const h=hs.find(x=>asc>0?x.dataset.l>=l:x.dataset.l<=l)||hs[hs.length-1];h&&h.scrollIntoView()};
+$('#az').onclick=e=>{const l=e.target.textContent;if(l.length!=1)return;const h=$$('#pg [data-l]').find(x=>x.dataset.l==l);if(!h)return flash('no '+l+' yet');window.AZL=l;const p=$('#pg'),th=$('#pg .th');p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-(th?th.offsetHeight:0);azMark()};
 $('#pg').onclick=pclick;$('#pg').ondblclick=pdbl;$('#pg').onchange=pchg;$('#ob').onclick=oclick;$('#md').onclick=mclick;
 const ACH=e=>{const el=e.target,ed=el.isContentEditable,au=el.id=='ad'||el.dataset.e=='a';
 if(!(el.id=='ad'||el.classList.contains('sn')||el.dataset.e=='a'||el.classList.contains('ti')||(ed&&el.dataset.e)))return;
@@ -263,9 +263,9 @@ if(t.id=='fa'&&v.trim()){D.s.ah=await sha(norm(v));flash('answer saved ✓');t.v
 function addNew(){let a=$('#ad').value.trim().replace(/\s+/g,' ');const x=D.books.find(b=>norm(b.a)==norm(a));if(x)a=x.a;if(!a)return flash('add the author first');const out=[];
 for(const g of $$('#gs .grp')){const ts=[...g.querySelectorAll('.tr2')].map(r=>({t:r.querySelector('.ti').value.trim(),bm:r.querySelector('.bk2').classList.contains('on'),bl:r.parentElement.dataset.bl||''})).filter(r=>r.t);if(!ts.length)continue;
 const y=g.dataset.y,se=y=='i'||y=='c',sn=g.querySelector('.sn').value.trim(),n0=parseFloat(g.querySelector('.nn').value)||1;
-if(!y)return flash('pick a type for each group');if(se&&!sn)return flash('add the series name');
+if(!y)return flash('pick a type for each group');if(!se&&(sn||g.querySelector('.nn').value.trim()))return askType(v=>{g.dataset.y=v;addNew()});if(se&&!sn)return flash('add the series name');
 ts.forEach((r,i)=>out.push({a,t:r.t,ty:y,sn:se?sn:'',no:se?n0+i:'',bm:r.bm?1:0,bl:r.bl}))}
-if(!out.length)return flash('add at least one title');const dup=out.filter(o=>D.books.some(b=>norm(b.a)==norm(o.a)&&norm(b.t)==norm(o.t)));if(dup.length&&!confirm('Already in your catalog: '+dup.map(d=>d.t).join(', ')+'. Add anyway?'))return;
+if(!out.length)return flash('add at least one title');if(!okDup(out))return;
 out.forEach(b=>{b.id=D.n++;b.ts=D.tc++;D.books.push(b)});if(hv)D.fav[a]=1;D.s.pend+=out.length;save();render();flash(out.length+' added ✓')}
 function oclick(e){const t=e.target,o=t.dataset.o;
 if(t.id=='sa'){$$('#pg [data-k]').forEach(c=>{t.checked?sel.add(c.dataset.k):sel.delete(c.dataset.k);c.classList.toggle('s',t.checked)});return bar()}
@@ -319,7 +319,7 @@ function openBd(){const as=[...new Set(D.books.map(b=>b.a))].sort(cmp);if(!as.le
 function goLetter(l){const as=[...new Set(D.books.map(b=>b.a))].sort(cm);if(!as.length)return;const a=as.find(x=>ltr(x)>=l)||as[as.length-1];go('book',ord(D.books.filter(x=>x.a==a))[0].id)}
 function nav(d){const b0=D.books.find(x=>x.id==scr);if(!b0)return;const as=[...new Set(D.books.map(b=>b.a))].sort(cm),i=as.indexOf(b0.a)+d;if(i<0||i>=as.length)return flash(d>0?'last author':'first author');go('book',ord(D.books.filter(x=>x.a==as[i]))[0].id)}
 const typeSel=b=>`<div class="bar2 t-${isNv(b)?'n':b.ty}"><select class=bdi data-fld=y data-id=${b.id}>${['n','s','i','c'].map(k=>`<option value=${k}${b.ty==k?' selected':''}>${TL[k]}</option>`).join('')}</select>${b.ty=='i'||b.ty=='c'?`<input class="bdi sn" data-fld=sn data-id=${b.id} value="${H(b.sn)}" placeholder="series name" style="margin-top:6px"><input class=bdi data-fld=no data-id=${b.id} value="${H(b.no)}" placeholder="# in series" style="margin-top:6px">`:''}</div>`;
-function azMark(){const hs=$$('#pg [data-l]');if(!hs.length)return;const top=$('#pg').getBoundingClientRect().top+10;let c=hs[0];hs.forEach(h=>{if(h.getBoundingClientRect().top<=top)c=h});$$('#az span').forEach(x=>x.classList.toggle('on',x.textContent==c.dataset.l))}
+function azMark(){if(window.AZL)return $$('#az span').forEach(x=>x.classList.toggle('on',x.textContent==window.AZL));const hs=$$('#pg [data-l]');if(!hs.length)return;const top=$('#pg').getBoundingClientRect().top+10;let c=hs[0];hs.forEach(h=>{if(h.getBoundingClientRect().top<=top)c=h});$$('#az span').forEach(x=>x.classList.toggle('on',x.textContent==c.dataset.l))}
 (()=>{const P=NP();if(P&&P.App){P.App.addListener('backButton',backBtn);P.App.addListener('appStateChange',s=>s.isActive?back():away())}})();
 </script><style>@media (min-width:900px){#app{max-width:900px}}</style>
 <script>
@@ -357,12 +357,12 @@ function LOAD(j){const o=JSON.parse(j);D.books=o.b;D.fav=o.f}
 function UB(){let b=$('#unb');if(!b){b=document.createElement('button');b.id='unb';b.textContent='↶';b.setAttribute('aria-label','undo');document.getElementById('pg').before(b);
 b.onclick=()=>{if(!U.length)return;PREV=U.pop();LOAD(PREV);save();sel.clear();render();flash('undone')}}
 const n=$('#nv').getBoundingClientRect();b.style.bottom=(n.height?innerHeight-n.top+10:16)+'px';b.hidden=!U.length}
-function PLUS(){const h=V._book?V._book():'';const b=D.books.find(x=>x.id==scr);return h&&h+`<div style="text-align:center;padding:10px"><button class=sbt data-add="${H(b.a)}" style="width:44px;margin:auto;font-size:22px" aria-label="add book">＋</button></div>`}
+function PLUS(){const h=V._book?V._book():'';const b=D.books.find(x=>x.id==scr);const g=lk?h:h.replace(/data-bc=(\d+)><div class="card g bd">/g,(m,id)=>{const k=D.books.find(x=>x.id==id);return m+`<label>author</label><input class=bau data-e=a data-id=${id} value="${H(k.a)}">`});return g&&g+`<div style="text-align:center;padding:10px"><button class=sbt data-add="${H(b.a)}" style="width:44px;margin:auto;font-size:22px" aria-label="add book">＋</button></div>`}
 function bulk(){const bs=D.books.filter(b=>sel.has('t:'+b.id)||sel.has('a:'+b.a));if(!bs.length)return flash('select books first');
-md(`<p>change ${bs.length} book(s)</p><select id=bty>${Object.entries(TL).map(([k,l])=>`<option value=${k}>${l}</option>`).join('')}</select><input id=bsn list=dls placeholder="series name (series types)"><button id=bgo>apply</button><button id=b3>cancel</button>`);
-$('#bgo').onclick=e=>{e.stopPropagation();const y=$('#bty').value,n=$('#bsn').value.trim();bs.forEach(b=>{b.ty=y;if(y=='i'||y=='c'){if(n)b.sn=n}else{b.sn='';b.no=''}});D.s.pend++;$('#md').hidden=true;sel.clear();save();render()}}
+md(`<p>change ${bs.length} book(s)</p><input id=bna list=dla placeholder="move to author (optional)"><select id=bty><option value="">keep book type</option>${Object.entries(TL).map(([k,l])=>`<option value=${k}>${l}</option>`).join('')}</select><input id=bsn list=dls placeholder="series name (series types)"><button id=bgo>apply</button><button id=b3>cancel</button>`);
+$('#bgo').onclick=e=>{e.stopPropagation();const y=$('#bty').value,n=$('#bsn').value.trim();const na=$('#bna').value.trim();if(na&&!confirm(moveMsg(bs.length+' book(s)',na)))return;bs.forEach(b=>{if(na)b.a=sameA(na);if(!y)return;b.ty=y;if(y=='i'||y=='c'){if(n)b.sn=n}else{b.sn='';b.no=''}});D.s.pend++;$('#md').hidden=true;sel.clear();save();render()}}
 document.addEventListener('pointerdown',()=>{if(D&&D.books&&!PREV)PREV=SNAP()},true);
-document.addEventListener('focusin',e=>{const t=e.target,a=t.id=='ad'?0:t.id=='bda'||t.dataset.e=='a'?'dla':t.classList.contains('sn')||t.dataset.fld=='sn'||t.id=='bsn'?'dls':0;if(!a)return;t.setAttribute('list',a);
+document.addEventListener('focusin',e=>{const t=e.target,a=t.id=='ad'?0:t.id=='bda'||t.dataset.e=='a'?'dla':t.classList.contains('sn')||t.dataset.fld=='sn'||t.id=='bsn'?'dls':t.id=='bna'?'dla':0;if(!a)return;t.setAttribute('list',a);
 document.getElementById(a).innerHTML=[...new Set(D.books.map(b=>a=='dla'?b.a:b.sn).filter(Boolean))].map(v=>`<option value="${H(v)}">`).join('')});
 document.addEventListener('change',e=>{const t=e.target,isA=t.id=='bda',isS=t.dataset.fld=='sn';if(!isA&&!isS)return;const b=D.books.find(x=>x.id==t.dataset.id),v=t.value.trim();if(!b)return;e.stopPropagation();
 const key=isA?'a':'sn',old=b[key];if(!v&&isA){t.value=old;return}
@@ -371,5 +371,23 @@ const same=D.books.filter(x=>x[key]==old&&(isA||x.a==b.a));const all=old&&same.l
 document.addEventListener('click',e=>{const t=e.target;if(pg!='book')return;if(t.closest('[data-lk]')&&lk)BEFORE=SNAP();
 if(t.closest('[data-ok]')){lk=true;render();flash('saved ✓')}
 if(t.closest('[data-no]')){if(BEFORE){LOAD(BEFORE);save()}lk=true;const b=D.books.find(x=>x.id==scr);if(!b)return goBack();render()}},true);
+</script>
+<style>#az{min-width:26px}</style>
+<script>
+const sameA=n=>(D.books.find(b=>norm(b.a)==norm(n))||{a:n.replace(/\s+/g,' ')}).a;
+const moveMsg=(w,n)=>'Move '+w+' to '+sameA(n)+'?'+(D.books.some(b=>norm(b.a)==norm(n))?'':' This is a NEW author name.');
+function near(x,y){if(Math.abs(x.length-y.length)>2)return false;let p=[...Array(y.length+1).keys()];for(let i=1;i<=x.length;i++){const c=[i];for(let j=1;j<=y.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(x[i-1]!=y[j-1]));p=c}return p[y.length]<=2}
+function okDup(list){const w=new Set(),bare=v=>norm(v).replace(/[^\p{L}\p{N}]/gu,'');
+list.forEach(o=>{D.books.forEach(b=>{const sa=norm(b.a)==norm(o.a),st=o.t&&norm(b.t)==norm(o.t);
+if(st)w.add((sa?'Already saved: ':'Same title, different author: ')+b.t+' by '+b.a);
+else if(sa&&o.sn&&o.no&&norm(b.sn)==norm(o.sn)&&+b.no==+o.no)w.add(b.sn+' #'+b.no+' is already '+b.t)});
+if(!D.books.some(b=>norm(b.a)==norm(o.a))){const m=D.books.find(b=>bare(b.a).length>4&&near(bare(b.a),bare(o.a)));if(m)w.add('New author looks like '+m.a)}});
+return !w.size||confirm([...w].join('\n')+'\n\nOK: save anyway. Cancel: go back.')}
+function askType(cb){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#0008;display:flex;align-items:center;justify-content:center';
+d.innerHTML='<div class="card g" style="max-width:300px;margin:16px"><p>You added series details. Choose the book type.</p><button class=sbt data-v=c>connected series</button><br><button class=sbt data-v=i>interdependent standalones</button><br><button class=sbt data-v="">go back</button></div>';
+d.onclick=e=>{const v=e.target.dataset.v;if(v==null)return;d.remove();if(v)cb(v)};document.body.append(d)}
+['touchstart','wheel'].forEach(n=>document.getElementById('pg').addEventListener(n,()=>window.AZL=null,{passive:true}));
+document.addEventListener('change',e=>{const t=e.target;if(!t.classList.contains('bau'))return;e.stopPropagation();const b=D.books.find(x=>x.id==t.dataset.id),v=t.value.trim();if(!b)return;
+if(!v||norm(v)==norm(b.a)||!confirm(moveMsg(b.t,v))){t.value=b.a;return}const old=b.a;b.a=sameA(v);const rest=D.books.find(x=>x.a==old);if(scr==b.id&&rest)scr=rest.id;D.s.pend++;save();render()},true);
 </script>
 </body></html>
